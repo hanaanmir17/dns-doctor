@@ -1,5 +1,7 @@
 # DNS Doctor
 
+[![Portfolio Projects](https://img.shields.io/badge/Portfolio-Projects-2088FF?style=flat-square&logo=github&logoColor=white)](https://github.com/users/hanaanmir17/projects/2)
+
 A real-time DNS health-checking web tool. Point it at any domain and it runs
 live DNS queries — no mocked or canned data — to resolve core records,
 compare answers across multiple public resolvers, and audit the domain's
