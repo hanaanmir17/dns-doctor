@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt
+
+      - name: Run offline findings-logic tests
+        # These construct fake DNS data in memory and never touch the network,
+        # so they always run and must always pass.
+        run: pytest tests/test_findings.py tests/test_dns_ops_parsing.py -v
+
+      - name: Run real DNS integration tests
+        # These perform live DNS queries (marker: "network") against public
+        # resolvers and well-known domains. They can be flaky or fail outright
+        # on CI runners that block outbound DNS/UDP-53, so a failure here does
+        # not fail the whole build ‚Äî but the output is still shown in the log.
+        continue-on-error: true
+        run: pytest -m network -v
