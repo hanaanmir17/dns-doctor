@@ -1,0 +1,175 @@
+{% extends "base.html" %}
+{% block title %}{{ result.domain }} — DNS Doctor{% endblock %}
+
+{% macro severity_badge(sev) -%}
+  {% if sev == 'high' %}
+    <span class="inline-block px-2 py-0.5 rounded-full text-xs font-semibold bg-red-100 text-red-700">HIGH</span>
+  {% elif sev == 'medium' %}
+    <span class="inline-block px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-700">MEDIUM</span>
+  {% else %}
+    <span class="inline-block px-2 py-0.5 rounded-full text-xs font-semibold bg-slate-200 text-slate-600">LOW</span>
+  {% endif %}
+{%- endmacro %}
+
+{% block content %}
+
+<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
+  <h1 class="text-2xl font-bold text-slate-900">
+    Results for <span class="mono text-sky-700">{{ result.domain }}</span>
+  </h1>
+  <a href="{{ url_for('main.index') }}" class="text-sm text-sky-600 hover:underline">&larr; Check another domain</a>
+</div>
+
+{% if domain_missing %}
+<div class="bg-red-50 border border-red-200 text-red-800 rounded-lg p-4 mb-6">
+  <p class="font-semibold">This domain does not appear to exist.</p>
+  <p class="text-sm mt-1">No A or AAAA records were found and the name did not resolve. Double-check the spelling.</p>
+</div>
+{% endif %}
+
+{% if result.errors %}
+<div class="bg-amber-50 border border-amber-200 text-amber-800 rounded-lg p-4 mb-6 text-sm">
+  <p class="font-semibold mb-1">Some queries could not complete:</p>
+  <ul class="list-disc list-inside space-y-0.5">
+    {% for rtype, msg in result.errors.items() %}
+    <li><span class="mono font-medium">{{ rtype }}</span>: {{ msg }}</li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
+
+<!-- Findings summary -->
+<section class="mb-8">
+  <h2 class="text-lg font-bold text-slate-900 mb-3">Findings</h2>
+  {% if result.findings %}
+  <div class="bg-white rounded-lg shadow-sm border border-slate-200 divide-y divide-slate-100">
+    {% for f in result.findings %}
+    <div class="flex items-start gap-3 p-4">
+      {{ severity_badge(f.severity) }}
+      <p class="text-sm text-slate-700">{{ f.message }}</p>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-lg p-4 text-sm font-medium">
+    All clear — no issues found with the checks DNS Doctor runs.
+  </div>
+  {% endif %}
+</section>
+
+<!-- Resolver comparison -->
+<section class="mb-8">
+  <h2 class="text-lg font-bold text-slate-900 mb-3">Resolver Comparison</h2>
+  <div class="bg-white rounded-lg shadow-sm border border-slate-200 overflow-x-auto">
+    <table class="min-w-full text-sm">
+      <thead class="bg-slate-50 text-slate-500 uppercase text-xs">
+        <tr>
+          <th class="text-left px-4 py-2">Record</th>
+          {% for resolver_name in result.resolver_comparison.keys() %}
+          <th class="text-left px-4 py-2">{{ resolver_name }}</th>
+          {% endfor %}
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100">
+        {% for rtype in ['A', 'AAAA', 'NS', 'MX', 'CNAME'] %}
+        <tr>
+          <td class="px-4 py-2 font-semibold mono align-top">{{ rtype }}</td>
+          {% for resolver_name, data in result.resolver_comparison.items() %}
+          <td class="px-4 py-2 mono align-top">
+            {% set values = data.get(rtype, []) %}
+            {% if values %}
+              {% for v in values %}
+                {% if v is mapping %}
+                  <div>{{ v.priority }} {{ v.exchange }}</div>
+                {% else %}
+                  <div>{{ v }}</div>
+                {% endif %}
+              {% endfor %}
+            {% elif data.get('_errors', {}).get(rtype) %}
+              <span class="text-red-500">error</span>
+            {% else %}
+              <span class="text-slate-400">&mdash;</span>
+            {% endif %}
+          </td>
+          {% endfor %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- Email authentication -->
+<section class="mb-8">
+  <h2 class="text-lg font-bold text-slate-900 mb-3">Email Authentication (SPF / DKIM / DMARC)</h2>
+  <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+
+    <div class="bg-white rounded-lg shadow-sm border border-slate-200 p-4">
+      <p class="font-semibold text-slate-900 mb-2">SPF</p>
+      {% if result.spf.found %}
+        <p class="mono text-xs break-all bg-slate-50 rounded p-2 mb-2">{{ result.spf.record }}</p>
+        <p class="text-xs text-slate-500">All mechanism: <span class="mono">{{ result.spf.all_mechanism or 'none' }}</span></p>
+      {% else %}
+        <p class="text-sm text-slate-500">No SPF record found.</p>
+      {% endif %}
+    </div>
+
+    <div class="bg-white rounded-lg shadow-sm border border-slate-200 p-4">
+      <p class="font-semibold text-slate-900 mb-2">DMARC</p>
+      {% if result.dmarc.found %}
+        <p class="mono text-xs break-all bg-slate-50 rounded p-2 mb-2">{{ result.dmarc.record }}</p>
+        <p class="text-xs text-slate-500">Policy: <span class="mono">{{ result.dmarc.policy or 'none set' }}</span></p>
+      {% else %}
+        <p class="text-sm text-slate-500">No DMARC record found at _dmarc.{{ result.domain }}.</p>
+      {% endif %}
+    </div>
+
+    <div class="bg-white rounded-lg shadow-sm border border-slate-200 p-4">
+      <p class="font-semibold text-slate-900 mb-2">DKIM</p>
+      {% if result.dkim %}
+        <ul class="text-xs space-y-1">
+          {% for selector, txts in result.dkim.items() %}
+          <li><span class="font-semibold mono">{{ selector }}</span> — found</li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="text-sm text-slate-500">No DKIM record found at common selectors.</p>
+      {% endif %}
+    </div>
+
+  </div>
+</section>
+
+<!-- Raw records -->
+<section class="mb-8">
+  <h2 class="text-lg font-bold text-slate-900 mb-3">All Records ({{ result.domain }})</h2>
+  <div class="bg-white rounded-lg shadow-sm border border-slate-200 overflow-x-auto">
+    <table class="min-w-full text-sm">
+      <tbody class="divide-y divide-slate-100">
+        {% for rtype in ['A', 'AAAA', 'MX', 'TXT', 'NS', 'CNAME', 'SOA'] %}
+        <tr>
+          <td class="px-4 py-3 font-semibold mono align-top w-24">{{ rtype }}</td>
+          <td class="px-4 py-3 mono text-xs break-all">
+            {% set values = result.records.get(rtype, []) %}
+            {% if values %}
+              {% for v in values %}
+                {% if v is mapping and rtype == 'MX' %}
+                  <div>{{ v.priority }} {{ v.exchange }}</div>
+                {% elif v is mapping and rtype == 'SOA' %}
+                  <div>mname={{ v.mname }} rname={{ v.rname }} serial={{ v.serial }} refresh={{ v.refresh }} retry={{ v.retry }} expire={{ v.expire }} minimum={{ v.minimum }}</div>
+                {% else %}
+                  <div>{{ v }}</div>
+                {% endif %}
+              {% endfor %}
+            {% else %}
+              <span class="text-slate-400">none found</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+{% endblock %}

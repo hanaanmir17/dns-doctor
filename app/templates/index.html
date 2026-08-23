@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}DNS Doctor{% endblock %}
+{% block content %}
+<div class="max-w-2xl mx-auto text-center py-12">
+  <h1 class="text-4xl font-extrabold text-slate-900 mb-3">DNS Doctor</h1>
+  <p class="text-slate-600 mb-8">
+    Enter a domain to run a full DNS health check: A/AAAA/MX/TXT/NS/CNAME/SOA records,
+    a side-by-side comparison across three resolvers, and an SPF / DKIM / DMARC
+    email-authentication audit — all from live, real-time DNS queries.
+  </p>
+
+  <form action="{{ url_for('main.check') }}" method="get" class="flex flex-col sm:flex-row gap-3 justify-center">
+    <input
+      type="text"
+      name="domain"
+      value="{{ domain or '' }}"
+      placeholder="example.com"
+      autofocus
+      class="mono flex-1 sm:flex-none sm:w-80 rounded-lg border border-slate-300 px-4 py-3 text-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
+    >
+    <button type="submit" class="rounded-lg bg-sky-600 hover:bg-sky-700 text-white font-semibold px-6 py-3 text-lg shadow-sm transition">
+      Run Diagnosis
+    </button>
+  </form>
+
+  {% if error %}
+  <p class="mt-4 text-red-600 font-medium">{{ error }}</p>
+  {% endif %}
+
+  <div class="mt-10 grid grid-cols-1 sm:grid-cols-3 gap-4 text-left text-sm">
+    <div class="bg-white rounded-lg shadow-sm p-4 border border-slate-200">
+      <p class="font-semibold text-slate-900 mb-1">Multi-resolver comparison</p>
+      <p class="text-slate-500">Queries Google (8.8.8.8), Cloudflare (1.1.1.1), and your system resolver, and flags mismatches.</p>
+    </div>
+    <div class="bg-white rounded-lg shadow-sm p-4 border border-slate-200">
+      <p class="font-semibold text-slate-900 mb-1">Email authentication audit</p>
+      <p class="text-slate-500">Validates SPF, DKIM, and DMARC and calls out weak or missing configuration.</p>
+    </div>
+    <div class="bg-white rounded-lg shadow-sm p-4 border border-slate-200">
+      <p class="font-semibold text-slate-900 mb-1">Plain-language findings</p>
+      <p class="text-slate-500">Every issue is explained in terms a non-DNS-expert can understand and act on.</p>
+    </div>
+  </div>
+</div>
+{% endblock %}
