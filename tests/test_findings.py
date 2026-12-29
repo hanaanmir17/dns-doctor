@@ -5,6 +5,7 @@ calls). generate_findings() is a pure function of plain Python dicts/lists,
 which is exactly what makes these tests fast and fully deterministic.
 """
 
+from app.dns_ops import parse_spf
 from app.findings import generate_findings
 
 
@@ -58,6 +59,14 @@ def test_permissive_spf_plus_all_flagged_high_severity():
     assert len(spf_findings) == 1
     assert spf_findings[0]["severity"] == "high"
     assert "+all" in spf_findings[0]["message"]
+
+
+def test_spf_bare_all_flagged_high_severity():
+    data = _all_clear_data()
+    data["spf"] = parse_spf(["v=spf1 mx all"])
+    spf_findings = [f for f in generate_findings(data) if f["category"] == "spf"]
+    assert len(spf_findings) == 1
+    assert spf_findings[0]["severity"] == "high"
 
 
 def test_spf_with_soft_fail_is_not_flagged():
