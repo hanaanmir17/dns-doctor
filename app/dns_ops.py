@@ -201,7 +201,10 @@ def parse_spf(txt_records):
     all_mechanism = None
     for mechanism in mechanisms:
         if mechanism.lstrip("+-~?").lower() == "all":
-            all_mechanism = mechanism
+            # A mechanism with no qualifier defaults to "+" (RFC 7208, 4.6.2),
+            # so a bare "all" is just as permissive as "+all".
+            has_qualifier = mechanism[0] in "+-~?"
+            all_mechanism = mechanism if has_qualifier else f"+{mechanism}"
 
     return {
         "found": True,

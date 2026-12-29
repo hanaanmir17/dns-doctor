@@ -42,6 +42,12 @@ def test_parse_spf_detects_plus_all():
     assert result["all_mechanism"] == "+all"
 
 
+def test_parse_spf_treats_bare_all_as_plus_all():
+    # RFC 7208 section 4.6.2: a mechanism with no qualifier defaults to "+".
+    result = parse_spf(["v=spf1 a mx all"])
+    assert result["all_mechanism"] == "+all"
+
+
 def test_parse_spf_detects_soft_fail_all():
     result = parse_spf(["v=spf1 a mx ~all"])
     assert result["all_mechanism"] == "~all"
